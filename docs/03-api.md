@@ -1,19 +1,23 @@
 # 03 - Detail Design API
 
-> **Tugas 3:** Buatlah detail design untuk API dengan menggunakan tools design seperti UML, ERD, flowchart, dsb.
+| | |
+|---|---|
+| Versi | 0.4 (draft) |
+| Penyusun | Fadhlan Hisyam |
+| Diperbarui | 29 Juli 2026 |
 
-Seluruh rancangan pada dokumen ini digambarkan memakai **flowchart**. Setiap jalur, termasuk jalur gagal, selalu berakhir pada simpul terminator sehingga tidak ada cabang yang menggantung.
+Proses digambarkan memakai flowchart. Setiap jalur, termasuk jalur gagal, berakhir pada simpul terminator.
 
 ## 3.1 Konvensi
 
-| Aspek          | Ketentuan                                      |
-| -------------- | ---------------------------------------------- |
-| Base URL       | `https://api.xyz.co.id/v1`                     |
-| Format         | JSON                                           |
-| Autentikasi    | Header `Authorization: Bearer <token>`         |
+| Aspek | Ketentuan |
+|---|---|
+| Base URL | `https://api.xyz.co.id/v1` (domain final menunggu tim infra) |
+| Format | JSON |
+| Autentikasi | Header `Authorization: Bearer <token>` |
 | Bentuk respons | Selalu ada `success`, lalu `data` atau `error` |
-| Uang           | Angka bulat rupiah, tanpa desimal              |
-| Waktu          | Format ISO-8601                                |
+| Uang | Angka bulat rupiah, tanpa desimal |
+| Waktu | Format ISO-8601 |
 
 Contoh respons gagal:
 
@@ -31,43 +35,45 @@ Contoh respons gagal:
 
 ### Autentikasi
 
-| Method | Endpoint                 | Deskripsi                             |
-| ------ | ------------------------ | ------------------------------------- |
-| POST   | `/auth/register`         | Daftar akun, kirim OTP ke email & SMS |
-| POST   | `/auth/verify-otp`       | Verifikasi OTP, kembalikan token      |
-| POST   | `/auth/login`            | Login dengan password                 |
-| POST   | `/auth/biometric/enroll` | Daftarkan kunci publik perangkat      |
-| POST   | `/auth/biometric/login`  | Login dengan tanda tangan biometrik   |
+| Method | Endpoint | Deskripsi |
+|---|---|---|
+| POST | `/auth/register` | Daftar akun, kirim OTP ke email & SMS |
+| POST | `/auth/verify-otp` | Verifikasi OTP, kembalikan token |
+| POST | `/auth/login` | Login dengan password |
+| POST | `/auth/biometric/enroll` | Daftarkan kunci publik perangkat |
+| POST | `/auth/biometric/login` | Login dengan tanda tangan biometrik |
 
 ### Profil & Verifikasi Identitas
 
-| Method | Endpoint         | Deskripsi                               |
-| ------ | ---------------- | --------------------------------------- |
-| GET    | `/me`            | Data nasabah dan status verifikasi      |
-| PUT    | `/me/profile`    | Simpan data diri dan rekening           |
-| POST   | `/kyc/documents` | Unggah foto KTP atau selfie             |
-| POST   | `/kyc/submit`    | Kirim untuk diverifikasi                |
-| GET    | `/kyc/status`    | Status verifikasi dan alasan bila gagal |
+| Method | Endpoint | Deskripsi |
+|---|---|---|
+| GET | `/me` | Data nasabah dan status verifikasi |
+| PUT | `/me/profile` | Simpan data diri dan rekening |
+| POST | `/kyc/documents` | Unggah foto KTP atau selfie |
+| POST | `/kyc/submit` | Kirim untuk diverifikasi |
+| GET | `/kyc/status` | Status verifikasi dan alasan bila gagal |
 
 ### Pinjaman
 
-| Method | Endpoint                         | Deskripsi                            |
-| ------ | -------------------------------- | ------------------------------------ |
-| GET    | `/dashboard`                     | Sisa hutang dan tagihan bulan ini    |
-| POST   | `/loans/simulate`                | Hitung cicilan, tidak menyimpan data |
-| POST   | `/loan-applications`             | Ajukan pinjaman                      |
-| GET    | `/loan-applications/{id}`        | Status pengajuan                     |
-| POST   | `/loan-applications/{id}/accept` | Setujui penawaran dan tanda tangan   |
-| GET    | `/loans/{id}/installments`       | Jadwal cicilan                       |
+| Method | Endpoint | Deskripsi |
+|---|---|---|
+| GET | `/dashboard` | Sisa hutang dan tagihan bulan ini |
+| POST | `/loans/simulate` | Hitung cicilan, tidak menyimpan data |
+| POST | `/loan-applications` | Ajukan pinjaman |
+| GET | `/loan-applications/{id}` | Status pengajuan |
+| POST | `/loan-applications/{id}/accept` | Setujui penawaran dan tanda tangan |
+| GET | `/loans/{id}/installments` | Jadwal cicilan |
 
 ### Pembayaran & Notifikasi
 
-| Method | Endpoint            | Deskripsi                                       |
-| ------ | ------------------- | ----------------------------------------------- |
-| POST   | `/payments`         | Buat virtual account untuk bayar cicilan        |
-| GET    | `/payments/{id}`    | Status pembayaran                               |
-| GET    | `/notifications`    | Daftar notifikasi                               |
-| POST   | `/webhooks/payment` | Dipanggil payment gateway saat pembayaran masuk |
+| Method | Endpoint | Deskripsi |
+|---|---|---|
+| POST | `/payments` | Buat virtual account untuk bayar cicilan |
+| GET | `/payments/{id}` | Status pembayaran |
+| GET | `/notifications` | Daftar notifikasi |
+| POST | `/webhooks/payment` | Dipanggil payment gateway saat pembayaran masuk |
+
+> Endpoint untuk unduh dokumen perjanjian belum saya cantumkan. Perlu dipastikan dulu apakah PDF dibuat sistem atau disediakan penyedia tanda tangan digital.
 
 ---
 
@@ -130,7 +136,7 @@ flowchart TD
     L -->|"Sudah"| Z2(["Selesai: masuk ke beranda"])
 ```
 
-> **Catatan:** data biometrik tidak pernah dikirim ke server. Perangkat menandatangani data acak dengan kunci privat yang tersimpan di dalam perangkat, dan server hanya memverifikasi tanda tangan itu memakai kunci publik.
+Data biometrik tidak dikirim ke server. Perangkat menandatangani data acak dengan kunci privat yang tersimpan di dalam perangkat, dan server memverifikasi tanda tangan itu memakai kunci publik yang sudah didaftarkan.
 
 ## 3.5 Flowchart: Validasi Pengajuan Pinjaman
 
@@ -166,7 +172,7 @@ flowchart TD
     L --> ZS(["Selesai: pengajuan diterima,<br/>lanjut ke proses penilaian"])
 ```
 
-> Pengecekan disusun dari yang paling murah ke yang paling detail, sehingga permintaan yang jelas tidak layak ditolak lebih awal tanpa membebani sistem. Seluruh cabang gagal bermuara pada satu terminator karena penanganannya sama: aplikasi menampilkan pesan sesuai kode error.
+Pengecekan disusun dari yang paling murah ke yang paling detail, sehingga permintaan yang jelas tidak layak berhenti lebih awal. Seluruh cabang gagal bermuara pada satu terminator karena penanganan di sisi aplikasi sama: tampilkan pesan sesuai kode error.
 
 ## 3.6 Flowchart: Penilaian Kredit sampai Pencairan
 
@@ -201,6 +207,8 @@ flowchart TD
     T --> Z3(["Selesai: pinjaman berjalan"])
 ```
 
+> Isi model scoring tidak dirinci di sini. Dokumen ini hanya menetapkan kontraknya: masukan berupa data profil dan riwayat kredit, keluaran berupa keputusan beserta plafon dan tenor yang disetujui.
+
 ## 3.7 Flowchart: Pembayaran Cicilan
 
 ```mermaid
@@ -228,6 +236,8 @@ flowchart TD
     Q --> Z3(["Selesai: nasabah dapat mengajukan<br/>pinjaman baru"])
 ```
 
+> Alur ini belum memperhitungkan denda keterlambatan, karena kebijakannya belum ditetapkan (lihat Q3 di README). Bila denda diberlakukan, urutan alokasi pembayaran (denda, bunga, lalu pokok) perlu ditambahkan pada langkah "Tandai cicilan lunas".
+
 ## 3.8 Flowchart: Perubahan Status
 
 ```mermaid
@@ -246,7 +256,9 @@ flowchart LR
     I --> Z
 ```
 
-Status yang **memblokir** pengajuan baru sesuai BR-3: `SUBMITTED`, `PROCESSING`, `APPROVED`, `ACTIVE`, dan `OVERDUE`. Pada status `REJECTED` dan `PAID_OFF`, nasabah kembali diperbolehkan mengajukan.
+Status yang memblokir pengajuan baru sesuai BR-3: `SUBMITTED`, `PROCESSING`, `APPROVED`, `ACTIVE`, dan `OVERDUE`. Pada status `REJECTED` dan `PAID_OFF`, nasabah kembali diperbolehkan mengajukan.
+
+> Status untuk pinjaman yang menunggak sangat lama (write-off) belum dimasukkan. Perlu kejelasan kebijakan penghapusan piutang dari tim risk.
 
 ---
 
@@ -275,7 +287,7 @@ Status yang **memblokir** pengajuan baru sesuai BR-3: `SUBMITTED`, `PROCESSING`,
 }
 ```
 
-### Beranda (sisa hutang & tagihan)
+### Beranda
 
 ```json
 // GET /dashboard
@@ -300,20 +312,24 @@ Status yang **memblokir** pengajuan baru sesuai BR-3: `SUBMITTED`, `PROCESSING`,
 }
 ```
 
+Field `boleh_ajukan` dikirim dari backend agar aplikasi tidak perlu menyimpulkan sendiri kapan tombol pengajuan harus dinonaktifkan.
+
 ## 3.10 Daftar Error
 
-| HTTP | Kode                   | Arti                                               |
-| ---- | ---------------------- | -------------------------------------------------- |
-| 400  | `VALIDATION_ERROR`     | Data yang dikirim tidak lengkap atau salah format  |
-| 401  | `UNAUTHORIZED`         | Token tidak ada atau kedaluwarsa                   |
-| 409  | `LOAN_ACTIVE_EXISTS`   | Masih ada pinjaman atau pengajuan berjalan         |
-| 422  | `KYC_NOT_VERIFIED`     | Verifikasi identitas belum lolos                   |
-| 422  | `AGE_NOT_ELIGIBLE`     | Usia di luar rentang 21 sampai 55 tahun            |
-| 422  | `AMOUNT_OUT_OF_RANGE`  | Nominal di luar Rp 1 juta - Rp 12 juta             |
-| 422  | `TENOR_NOT_ALLOWED`    | Tenor bukan 3, 6, atau 12 bulan                    |
-| 422  | `BANK_ACCOUNT_INVALID` | Rekening bukan atas nama pemohon                   |
-| 423  | `ACCOUNT_LOCKED`       | Akun dikunci sementara karena gagal login berulang |
-| 429  | `RATE_LIMIT_EXCEEDED`  | Terlalu banyak permintaan                          |
-| 503  | `UPSTREAM_UNAVAILABLE` | Vendor atau bank sedang gangguan                   |
+| HTTP | Kode | Arti |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Data yang dikirim tidak lengkap atau salah format |
+| 401 | `UNAUTHORIZED` | Token tidak ada atau kedaluwarsa |
+| 409 | `LOAN_ACTIVE_EXISTS` | Masih ada pinjaman atau pengajuan berjalan |
+| 422 | `KYC_NOT_VERIFIED` | Verifikasi identitas belum lolos |
+| 422 | `AGE_NOT_ELIGIBLE` | Usia di luar rentang 21 sampai 55 tahun |
+| 422 | `AMOUNT_OUT_OF_RANGE` | Nominal di luar Rp 1 juta - Rp 12 juta |
+| 422 | `TENOR_NOT_ALLOWED` | Tenor bukan 3, 6, atau 12 bulan |
+| 422 | `BANK_ACCOUNT_INVALID` | Rekening bukan atas nama pemohon |
+| 423 | `ACCOUNT_LOCKED` | Akun dikunci sementara karena gagal login berulang |
+| 429 | `RATE_LIMIT_EXCEEDED` | Terlalu banyak permintaan |
+| 503 | `UPSTREAM_UNAVAILABLE` | Vendor atau bank sedang gangguan |
 
-> **Kenapa 409 dan 422 dibedakan:** 409 berarti bentrok dengan keadaan sekarang (masih ada pinjaman berjalan), sedangkan 422 berarti permintaannya sendiri melanggar aturan (nominal di luar plafon).
+Pembagian kode: `409` untuk permintaan yang bentrok dengan keadaan data saat ini, `422` untuk permintaan yang melanggar aturan bisnis.
+
+> Batas rate limit per endpoint belum ditetapkan angkanya. Perlu disepakati dengan tim engineering setelah ada estimasi trafik.
