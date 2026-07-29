@@ -1,14 +1,18 @@
 # 01 - High Level Design
 
-> **Tugas 1:** Buatlah high level design architecture atas project mobile apps ini.
+| | |
+|---|---|
+| Versi | 0.3 (draft) |
+| Penyusun | Fadhlan Hisyam |
+| Diperbarui | 29 Juli 2026 |
 
 ## 1.1 Tujuan & Lingkup
 
-Dokumen ini menjelaskan komponen utama sistem, cara komponen saling berhubungan, dan pihak ketiga yang dipakai. Detail data dan endpoint ada di dokumen 02 dan 03.
+Dokumen ini menetapkan komponen utama sistem, hubungan antar komponen, dan integrasi ke pihak ketiga. Struktur data dan kontrak API dirinci di dokumen 02 dan 03.
 
-Di dalam lingkup: aplikasi mobile nasabah, backend pendukung, verifikasi identitas, pengajuan pinjaman, pencairan, dan pembayaran cicilan.
+**Di dalam lingkup:** aplikasi mobile nasabah, backend pendukung, verifikasi identitas, pengajuan pinjaman, pencairan, pembayaran cicilan.
 
-Di luar lingkup: backoffice tim kredit, top-up pinjaman, dan penagihan lapangan.
+**Di luar lingkup:** backoffice tim kredit, top-up pinjaman, penagihan lapangan, integrasi asuransi kredit.
 
 ## 1.2 Diagram Arsitektur
 
@@ -47,7 +51,7 @@ flowchart TB
     Q --> NOTIF
 
     KYC --> EKYC
-    LOAN --> BUR
+    Q --> BUR
     PAY --> PGW
     PAY --> BANK
     NOTIF --> CH
@@ -60,42 +64,52 @@ flowchart TB
     NOTIF --> DB
 ```
 
+> Panggilan ke biro kredit dilakukan oleh job queue, bukan oleh modul Loan secara langsung, karena prosesnya asinkron.
+
 ## 1.3 Komponen
 
 | Komponen | Tanggung jawab |
 |---|---|
-| **Mobile App** | Antarmuka nasabah, simpan token dengan aman, prompt biometrik |
-| **API Gateway** | Satu pintu masuk: cek token, batasi jumlah request, catat log |
-| **Modul Auth** | Registrasi, OTP, login password & biometrik, kelola sesi |
-| **Modul KYC** | Terima foto KTP & selfie, kirim ke vendor, simpan hasil verifikasi |
-| **Modul Loan** | Simulasi, validasi aturan bisnis, keputusan kredit, jadwal cicilan |
-| **Modul Payment** | Pencairan ke rekening nasabah, buat virtual account, catat pembayaran |
-| **Modul Notification** | Kirim email, SMS, dan push notification |
-| **Job Queue** | Menjalankan proses yang lambat di belakang layar (scoring, notifikasi, tagihan harian) |
-| **PostgreSQL** | Semua data transaksional, butuh jaminan konsistensi karena menyangkut uang |
-| **Object Storage** | Foto KTP dan selfie, terenkripsi, diakses lewat tautan berumur pendek |
+| Mobile App | Antarmuka nasabah, simpan token dengan aman, prompt biometrik |
+| API Gateway | Satu pintu masuk: cek token, batasi jumlah request, catat log |
+| Modul Auth | Registrasi, OTP, login password & biometrik, kelola sesi |
+| Modul KYC | Terima foto KTP & selfie, kirim ke vendor, simpan hasil verifikasi |
+| Modul Loan | Simulasi, validasi aturan bisnis, keputusan kredit, jadwal cicilan |
+| Modul Payment | Pencairan ke rekening nasabah, buat virtual account, catat pembayaran |
+| Modul Notification | Kirim email, SMS, dan push notification |
+| Job Queue | Menjalankan proses lambat di belakang layar: scoring, notifikasi, tagihan harian |
+| PostgreSQL | Semua data transaksional |
+| Object Storage | Foto KTP dan selfie, terenkripsi, diakses lewat tautan berumur pendek |
 
 ## 1.4 Keputusan Arsitektur
 
 | Keputusan | Alasan |
 |---|---|
-| **Satu aplikasi backend dengan modul terpisah**, bukan microservices | Tim kecil dan produk baru. Batas modul sudah rapi, jadi mudah dipecah nanti kalau volume naik. Microservices sejak awal hanya menambah beban operasional |
-| **PostgreSQL** untuk semua data utama | Menyangkut uang, jadi butuh transaksi yang konsisten |
-| **Job queue** untuk scoring dan notifikasi | Panggilan ke biro kredit bisa lambat. Nasabah tidak boleh disuruh menunggu dengan koneksi menggantung |
-| **Aplikasi mobile lintas platform** (satu codebase) | Satu tim untuk Android dan iOS, biometrik tetap didukung |
-| **Biometrik pakai pasangan kunci**, bukan menyimpan data sidik jari | Data biometrik tidak pernah keluar dari perangkat |
-| **Foto KTP di object storage**, bukan di database | Ukuran besar, database jadi lambat kalau dijejali file |
+| Satu aplikasi backend dengan modul terpisah, bukan microservices | Tim kecil dan produk baru. Batas modul sudah dipisah, jadi bisa dipecah menyusul kalau volume naik |
+| PostgreSQL untuk semua data utama | Menyangkut uang, butuh transaksi yang konsisten |
+| Job queue untuk scoring dan notifikasi | Panggilan ke biro kredit bisa lambat, tidak boleh menahan koneksi nasabah |
+| Aplikasi mobile lintas platform, satu codebase | Satu tim untuk Android dan iOS, biometrik tetap didukung |
+| Biometrik memakai pasangan kunci, tidak menyimpan data sidik jari | Data biometrik tidak keluar dari perangkat |
+| Foto KTP di object storage, bukan di database | Ukuran besar, memperlambat backup dan query |
+
+### Yang masih saya pertimbangkan
+
+- **Redis untuk cache dan penyimpanan OTP.** Belum saya masukkan diagram karena untuk volume awal, tabel biasa dengan TTL masih cukup. Kalau kebutuhan naik, ini komponen pertama yang ditambah.
+- **Antrean apa yang dipakai.** Diagram menyebut "Job Queue" secara generik. Pilihan konkretnya (Redis-backed queue, RabbitMQ, atau SQS) sebaiknya ditentukan bersama tim engineering.
+- **Read replica untuk PostgreSQL.** Belum diperlukan sekarang, tapi endpoint beranda adalah kandidat pertama yang akan diarahkan ke replica.
 
 ## 1.5 Keamanan
 
 - Semua komunikasi lewat HTTPS/TLS.
-- Password disimpan sebagai hash, bukan teks asli. Salah 5 kali, akun dikunci sementara.
-- Token login berumur pendek dan diikat ke perangkat yang terdaftar.
-- Data biometrik tidak dikirim ke server. Server hanya menyimpan kunci publik dan memverifikasi tanda tangan.
+- Password disimpan sebagai hash. Gagal 5 kali, akun dikunci sementara.
+- Token login berumur pendek dan diikat ke perangkat terdaftar.
+- Data biometrik tidak dikirim ke server. Server menyimpan kunci publik dan memverifikasi tanda tangan.
 - NIK dan nomor rekening dienkripsi, ditampilkan dengan masking.
-- Foto KTP dan selfie diakses lewat tautan bertanda tangan yang berumur beberapa menit.
-- Setiap perintah pencairan memakai **idempotency key** agar tidak terjadi transfer dua kali saat sistem mencoba ulang.
+- Foto KTP dan selfie diakses lewat tautan bertanda tangan berumur beberapa menit.
+- Setiap perintah pencairan memakai idempotency key.
 - Semua perubahan status pinjaman dicatat sebagai jejak audit.
+
+> **Belum dirancang:** deteksi perangkat ter-root dan aplikasi kloning. Ini kebutuhan nyata di aplikasi pinjaman, tapi pendekatannya bergantung pada SDK anti-fraud yang dipilih.
 
 ## 1.6 Alur Utama
 
@@ -124,3 +138,5 @@ flowchart LR
 | Keputusan kredit | 90% pengajuan mendapat hasil dalam 2 menit |
 | Perangkat | Android 8+ dan iOS 14+ |
 | Pemulihan data | Backup harian, target pemulihan 1 jam |
+
+> Angka target di atas usulan awal berdasarkan ekspektasi produk sejenis, perlu disepakati bersama tim engineering. Perkiraan volume trafik juga belum tersedia, sehingga rencana kapasitas belum bisa disusun.
