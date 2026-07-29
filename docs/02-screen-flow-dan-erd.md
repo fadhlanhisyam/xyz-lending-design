@@ -1,6 +1,10 @@
 # 02 - Screen Flow & ERD
 
-> **Tugas 2:** Spesifikasikan design Screen Flow dan ERD atas rancangan yang ingin dibuat.
+| | |
+|---|---|
+| Versi | 0.2 (draft) |
+| Penyusun | Fadhlan Hisyam |
+| Diperbarui | 29 Juli 2026 |
 
 ## 2.1 Daftar Layar
 
@@ -16,18 +20,19 @@
 | S-08 | Simulasi & pengajuan |
 | S-09 | Ringkasan & persetujuan |
 | S-10 | Status pengajuan |
-| S-11 | Detail pinjaman & cicilan |
-| S-12 | Pembayaran |
-| S-13 | Notifikasi |
-| S-14 | Profil (aktifkan biometrik) |
+| S-12 | Detail pinjaman & cicilan |
+| S-13 | Pembayaran |
+| S-14 | Notifikasi |
+| S-15 | Profil (aktifkan biometrik) |
+
+> S-11 (layar hasil pengajuan terpisah) digabung ke S-10, karena hasil diterima dan ditolak cukup ditampilkan sebagai kondisi berbeda pada satu layar. Nomor tidak digeser agar referensi di dokumen 04 tetap berlaku.
 
 ## 2.2 Screen Flow
 
 ```mermaid
 flowchart TD
     S01["S-01 Login"] -->|"Belum punya akun"| S02["S-02 Registrasi"]
-    S01 -->|"Biometrik"| CEK
-    S01 -->|"Password"| CEK{"Verifikasi sudah lolos?"}
+    S01 -->|"Biometrik atau password"| CEK{"Verifikasi sudah lolos?"}
 
     S02 --> S03["S-03 Verifikasi OTP"]
     S03 --> S04["S-04 Data diri"]
@@ -40,19 +45,19 @@ flowchart TD
     CEK -->|"Sudah"| S07["S-07 Beranda"]
 
     S07 --> ADA{"Punya pinjaman<br/>berjalan?"}
-    ADA -->|"Ya"| S11["S-11 Detail pinjaman<br/>& cicilan"]
+    ADA -->|"Ya"| S12["S-12 Detail pinjaman<br/>& cicilan"]
     ADA -->|"Tidak"| S08["S-08 Simulasi<br/>& pengajuan"]
 
     S08 --> S09["S-09 Ringkasan<br/>& persetujuan"]
     S09 --> S10["S-10 Status pengajuan"]
-    S10 -->|"Diterima"| S11
+    S10 -->|"Diterima & disetujui"| S12
     S10 -->|"Ditolak"| S07
 
-    S11 --> S12["S-12 Pembayaran"]
-    S12 --> S11
+    S12 --> S13["S-13 Pembayaran"]
+    S13 --> S12
 
-    S07 --> S13["S-13 Notifikasi"]
-    S07 --> S14["S-14 Profil"]
+    S07 --> S14["S-14 Notifikasi"]
+    S07 --> S15["S-15 Profil"]
 ```
 
 ### Aturan navigasi
@@ -60,7 +65,9 @@ flowchart TD
 1. Semua layar setelah login butuh token yang valid. Token kedaluwarsa berarti kembali ke S-01.
 2. Selama verifikasi identitas belum lolos, akses ke fitur pinjaman dialihkan ke S-06.
 3. Tombol "Ajukan Pinjaman" di beranda dinonaktifkan bila masih ada pinjaman berjalan (BR-3).
-4. Notifikasi email dan SMS memuat tautan yang langsung membuka S-10 atau S-11.
+4. Notifikasi email dan SMS memuat tautan yang langsung membuka S-10 atau S-12.
+
+> Layar "Lupa Password" belum masuk daftar. Alurnya mirip verifikasi OTP, tapi perlu dipastikan dulu apakah reset password wajib disertai verifikasi ulang identitas.
 
 ---
 
@@ -135,7 +142,7 @@ erDiagram
         uuid application_id FK
         string loan_number UK
         decimal principal_amount
-        decimal interest_rate "2% per bulan"
+        decimal interest_rate
         int tenor_months
         decimal monthly_installment
         decimal outstanding_balance "sisa hutang"
@@ -180,8 +187,14 @@ erDiagram
 
 | Topik | Keputusan |
 |---|---|
-| **Pengajuan dan pinjaman dipisah** | Pengajuan belum tentu jadi pinjaman. Kalau digabung, setiap pengajuan yang ditolak akan menghasilkan baris pinjaman palsu |
-| **Cicilan dibuat saat pencairan** | Seluruh jadwal dibuat sekaligus, jadi tagihan bulanan tinggal dibaca, bukan dihitung ulang setiap kali beranda dibuka |
-| **Sisa hutang disimpan sebagai kolom** | Sengaja, supaya beranda cepat. Dicek ulang oleh job harian terhadap jumlah cicilan yang belum lunas |
-| **Nilai uang pakai decimal** | Tidak pernah pakai float, karena pembulatan float pada uang menimbulkan selisih |
-| **Satu pinjaman aktif** | Divalidasi di aplikasi backend, dan dijaga unique index di database agar tidak bisa dilanggar |
+| Pengajuan dan pinjaman dipisah | Pengajuan belum tentu jadi pinjaman. Digabung berarti setiap pengajuan yang ditolak menghasilkan baris pinjaman yang tidak pernah cair |
+| Cicilan dibuat saat pencairan | Seluruh jadwal dibuat sekaligus, sehingga tagihan bulanan tinggal dibaca |
+| Sisa hutang disimpan sebagai kolom | Denormalisasi untuk kecepatan beranda. Dicek ulang job harian terhadap jumlah cicilan yang belum lunas |
+| Nilai uang memakai decimal | Menghindari selisih pembulatan yang terjadi pada float |
+| Satu pinjaman aktif | Divalidasi di backend dan dijaga unique index parsial di database |
+
+### Yang belum lengkap
+
+- **Tabel denda keterlambatan.** Belum ada, menunggu kebijakan denda (lihat Q3 di README). Kemungkinan berupa kolom tambahan di `INSTALLMENTS` atau tabel terpisah bila perhitungannya harian.
+- **Alokasi pembayaran.** Sekarang `PAYMENTS` menunjuk langsung ke satu cicilan. Kalau nanti satu pembayaran boleh menutup beberapa cicilan sekaligus, perlu tabel perantara.
+- **Riwayat perubahan status.** Belum dimodelkan sebagai tabel. Untuk kebutuhan audit sebaiknya ada, tapi bisa juga ditangani lewat log aplikasi. Perlu masukan tim compliance.
